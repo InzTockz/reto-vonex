@@ -72,10 +72,21 @@ npm test
 npm run build
 ```
 
+## Buenas prácticas y SOLID
+
+- **Nombres descriptivos, sin abreviaturas**: variables, parámetros, alias JPQL y métodos dicen qué son (`textoBusqueda`, `paginacion`, `contacto`), nunca `q`, `c`, `x`, `tmp`.
+- **S (responsabilidad única)**: cada clase hace una cosa. El controller solo recibe y responde; las reglas de negocio van en el service; guardar archivos va en `FotoStorageService`; mapear entidad ↔ DTO va en el mapper.
+- **O (abierto/cerrado)**: reglas nuevas se agregan sin reescribir las existentes (p. ej. una anotación de validación nueva, no un `if` más en un método gigante).
+- **L (sustitución de Liskov)**: una implementación debe poder reemplazar a su interfaz sin sorpresas (mismo contrato, mismas excepciones documentadas).
+- **I (segregación de interfaces)**: interfaces pequeñas y específicas (`ContactoService`, `FotoStorageService`), no una interfaz genérica para todo.
+- **D (inversión de dependencias)**: se depende de interfaces, inyectadas por constructor (`private final` + constructor), nunca con `@Autowired` en atributos.
+- Métodos cortos, sin código muerto ni comentarios que repitan lo que el código ya dice: los comentarios explican el **porqué**.
+- Versiones de dependencias que generan código (Lombok, MapStruct) **declaradas explícitamente** en el pom, iguales en la dependencia y en los annotation processors.
+
 ## Modelo de datos
 
 - `tbl_usuario`: `id_usuario`, `username` (UNIQUE), `password` (hash BCrypt), `rol` (ADMINISTRADOR | USUARIO), `estado`.
-- `tbl_contacto`: `id_contacto`, `nombres`, `apellidos`, `dni` (CHAR(8) UNIQUE), `tipo` (CLIENTE | PROVEEDOR), `foto` (nombre UUID del archivo), `creado_en`, `actualizado_en`.
+- `tbl_contacto`: `id_contacto`, `nombres`, `apellidos`, `dni` (VARCHAR(8) UNIQUE), `tipo` (CLIENTE | PROVEEDOR), `foto` (nombre UUID del archivo), `creado_en`, `actualizado_en`.
 - `tbl_contacto_telefono` y `tbl_contacto_correo`: tablas hijas 1:N de `tbl_contacto`.
 - `persistent_logins`: tokens de remember-me de Spring Security.
 
@@ -92,7 +103,7 @@ Convenciones JPA:
 | POST | `/api/auth/login` | público |
 | POST | `/api/auth/logout` | autenticado |
 | GET | `/api/auth/me` | autenticado |
-| GET | `/api/contactos?q=&page=&size=` | autenticado (búsqueda y paginación en el servidor) |
+| GET | `/api/contactos?busqueda=&page=&size=` | autenticado (búsqueda y paginación en el servidor) |
 | GET | `/api/contactos/{id}` | autenticado |
 | POST | `/api/contactos` (multipart: datos + foto) | autenticado |
 | PUT | `/api/contactos/{id}` | autenticado |
