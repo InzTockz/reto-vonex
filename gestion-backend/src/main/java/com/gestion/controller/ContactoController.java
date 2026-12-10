@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.time.Duration;
@@ -62,8 +62,8 @@ public class ContactoController {
             @Valid @RequestPart("datos") ContactoRequest datos,
             @RequestPart(name = "foto", required = false) MultipartFile foto) {
         ContactoResponse contactoCreado = contactoService.crear(datos, foto);
-        URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest()
-                .path("/{idContacto}")
+        // Relativa a propósito: la dirección pública (host, puerto, https) la conoce nginx, no el backend.
+        URI ubicacion = UriComponentsBuilder.fromPath("/api/contactos/{idContacto}")
                 .buildAndExpand(contactoCreado.idContacto())
                 .toUri();
         return ResponseEntity.created(ubicacion).body(contactoCreado);

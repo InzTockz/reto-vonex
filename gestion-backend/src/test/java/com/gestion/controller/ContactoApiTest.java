@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -77,7 +77,7 @@ class ContactoApiTest {
 
         crear(datos, foto(PNG))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", containsString("/api/contactos/")))
+                .andExpect(header().string("Location", matchesPattern("/api/contactos/\\d+")))
                 .andExpect(jsonPath("$.nombres").value("Ana María"))
                 .andExpect(jsonPath("$.apellidos").value("Pérez Soto"))
                 .andExpect(jsonPath("$.dni").value("01234567"))
@@ -321,7 +321,6 @@ class ContactoApiTest {
 
     private Long crearYObtenerId(ContactoRequest datos) throws Exception {
         String respuesta = crear(datos, foto(PNG)).andExpect(status().isCreated())
-                .andExpect(header().string("Location", endsWith("")))
                 .andReturn().getResponse().getContentAsString();
         return jsonMapper.readTree(respuesta).get("idContacto").asLong();
     }
