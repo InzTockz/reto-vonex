@@ -13,7 +13,7 @@ Permite crear, buscar, ver, editar y eliminar contactos con nombres, apellidos, 
 
 ## Contenido
 
-1. [Puesta en marcha](#puesta-en-marcha)
+1. [Puesta en marcha](#puesta-en-marcha) · [Solución de problemas](#solución-de-problemas)
 2. [Funcionalidades](#funcionalidades)
 3. [Reglas de negocio](#reglas-de-negocio)
 4. [Arquitectura](#arquitectura)
@@ -55,6 +55,8 @@ Variables que usa Docker (todas están en `.env.example`):
 | `APP_PORT` | Puerto del host donde se publica la aplicación (por defecto 80) |
 
 Si falta una variable obligatoria, `docker compose` se detiene e indica cuál. Los datos de MySQL y las fotos se guardan en volúmenes (`mysql_data`, `fotos`): sobreviven a `docker compose down`. Para borrarlos: `docker compose down -v`.
+
+> **Importante:** define las contraseñas en el `.env` **antes** del primer `docker compose up`. MySQL y el administrador inicial se crean con esos valores una sola vez; cambiarlos después no tiene efecto y el backend dejará de conectarse (ver [Solución de problemas](#solución-de-problemas)).
 
 ### Opción 2: desarrollo local (sin Docker para la aplicación)
 
@@ -98,6 +100,50 @@ npm test
 ```
 
 Los tests del backend usan el perfil `test` y **no leen el `.env`**, para dar el mismo resultado en cualquier máquina.
+
+### Solución de problemas
+
+Para diagnosticar, estos dos comandos muestran el estado de cada contenedor y el error del backend:
+
+```bash
+docker compose ps                 # un backend en "Restarting" indica que no logra arrancar
+docker compose logs backend       # el motivo aparece en las líneas "Caused by"
+```
+
+#### La app carga pero no se puede iniciar sesión (la API responde 502)
+
+**Síntoma**: la pantalla de login aparece, pero al ingresar sale "Ocurrió un error inesperado"; `docker compose ps` muestra el backend en `Restarting` y en `docker compose logs backend` aparece `Access denied for user 'gestion_app'`.
+
+**Causa**: MySQL toma `MYSQL_USER`, `MYSQL_PASSWORD` y `MYSQL_ROOT_PASSWORD` **solo la primera vez**, cuando crea el volumen `mysql_data`. Si después se cambian en el `.env` (por ejemplo, se levantó primero con los valores de `.env.example` y luego se pusieron contraseñas propias), MySQL sigue esperando las anteriores y rechaza al backend.
+
+**Solución A, empezar de cero** (borra los contactos, los usuarios y las fotos):
+
+```bash
+docker compose down -v            # -v elimina los volúmenes mysql_data y fotos
+docker compose up --build         # MySQL se crea de nuevo con los valores actuales del .env
+```
+
+**Solución B, conservar los datos**: cambiar la contraseña dentro de MySQL para que coincida con el `.env`.
+
+```bash
+docker compose exec db mysql -u root -p     # pide la contraseña de root ANTERIOR (la del primer arranque)
+```
+```sql
+ALTER USER 'gestion_app'@'%' IDENTIFIED BY 'el_nuevo_MYSQL_PASSWORD_del_env';
+```
+```bash
+docker compose restart backend
+```
+
+(Si se usó otro `MYSQL_USER`, reemplazar `gestion_app` por ese nombre.)
+
+#### Cambié `APP_ADMIN_PASSWORD` y el administrador sigue con la contraseña anterior
+
+Es el mismo comportamiento: el administrador se crea **solo si no hay usuarios** en la base. Cambiar la variable después no modifica la contraseña guardada. Para aplicar la nueva, usar la solución A (empieza con la base vacía).
+
+#### El puerto 80 está ocupado
+
+`docker compose up` falla con un error como `port is already allocated` o `bind: address already in use`. Elegir otro puerto en el `.env` (por ejemplo `APP_PORT=8088`) y abrir `http://localhost:8088`.
 
 ---
 
