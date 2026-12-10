@@ -1,3 +1,14 @@
 spring:
   application:
     name: gestion-backend
+  # Al ejecutar fuera de Docker (IDE o mvnw), lee las variables del .env de la raíz del repo.
+  # En Docker las inyecta docker-compose y este archivo es opcional.
+  config:
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+server:
+  port: 8080
