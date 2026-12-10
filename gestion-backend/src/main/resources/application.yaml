@@ -18,3 +18,18 @@ spring:
     open-in-view: false
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        # true cuando el sistema se sirva por HTTPS.
+        secure: ${COOKIE_SECURE:false}
+app:
+  seguridad:
+    # Sin valor por defecto: si falta, la aplicación no arranca.
+    clave-remember-me: ${REMEMBER_ME_KEY}
+    cookie-segura: ${COOKIE_SECURE:false}
+  usuario-inicial:
+    # Si la tabla de usuarios está vacía, se crea este administrador al arrancar.
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}

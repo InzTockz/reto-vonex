@@ -37,7 +37,8 @@ Navegador → frontend (nginx :80) ─┬─ /        → Angular compilado
 ```
 reto-vonex/
 ├── gestion-backend/        com.gestion
-│   ├── config/             SecurityConfig, configuración de almacenamiento
+│   ├── config/             SecurityConfig, UsuarioInicialConfig, configuración de almacenamiento
+│   ├── security/           UserDetailsService, filtro de cookie CSRF, respuestas JSON de seguridad
 │   ├── controller/         AuthController, ContactoController
 │   ├── dto/request|response
 │   ├── mapper/             MapStruct
@@ -63,7 +64,7 @@ docker compose up --build
 
 # Backend (desde gestion-backend/)
 ./mvnw spring-boot:run
-./mvnw test
+./mvnw test        # requiere Docker: Testcontainers levanta un MySQL 8.4 temporal
 
 # Frontend (desde gestion-frontend/)
 npm install
@@ -136,12 +137,16 @@ Si cambias o agregas una regla, actualiza también la sección de reglas del REA
 - Contraseñas con `BCryptPasswordEncoder`. Nunca en texto plano ni en logs.
 - **Sesión persistente**: sesión de Spring Security (`JSESSIONID`) + remember-me con `PersistentTokenBasedRememberMeServices` y `JdbcTokenRepositoryImpl` (tabla `persistent_logins`). El logout borra los tokens del usuario y las cookies.
 - **Cookies** `HttpOnly`, `SameSite=Lax` y `Secure` cuando haya HTTPS. **Nunca guardar tokens en `localStorage`.**
-- **CSRF activo**: `CookieCsrfTokenRepository.withHttpOnlyFalse()` con el manejador para SPA de Spring Security (verificar la API en la documentación de la versión usada). Angular envía `X-XSRF-TOKEN` automáticamente. **Prohibido `csrf().disable()`.**
+- **CSRF activo**: `csrf.spa()` (Spring Security 7) + `CsrfCookieFilter`, porque `spa()` no genera el token por sí solo y sin el filtro Angular no recibiría la cookie `XSRF-TOKEN`. Angular envía `X-XSRF-TOKEN` automáticamente. **Prohibido `csrf().disable()`.**
+- En los tests, el `csrf()` de spring-security-test no sirve con la configuración SPA (envía el token enmascarado): se usa el helper que lee la cookie y la reenvía en la cabecera, igual que Angular.
+- Login con `formLogin` (parámetros `username` y `password`) que responde JSON; mismo mensaje para usuario inexistente, contraseña incorrecta o usuario deshabilitado.
+- Las peticiones anónimas no crean sesión (`NullRequestCache`).
+- El primer administrador se crea al arrancar desde `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD`, nunca desde una migración con contraseña.
 - Los GET nunca modifican datos.
 - La autorización real está en `SecurityConfig` (`/api/**` autenticado, DELETE solo ADMINISTRADOR). Los guards de Angular solo ocultan pantallas.
 - Fotos: fuera de cualquier carpeta pública, servidas solo por el endpoint autenticado, nombre generado (nunca el nombre original), sin rutas armadas con datos del usuario.
 - Los mensajes de error no revelan detalles internos (stack traces, SQL, si un usuario existe o no).
-- **Secretos solo por variables de entorno.** `application.yaml` usa `${DB_URL}`, `${DB_USER}`, `${DB_PASSWORD}`, etc. El `.env` está en `.gitignore`; cada variable nueva se agrega a `.env.example` con un valor de ejemplo.
+- **Secretos solo por variables de entorno.** `application.yaml` usa `${DB_URL}`, `${DB_USERNAME}`, `${DB_PASSWORD}`, `${REMEMBER_ME_KEY}`, etc. El `.env` está en `.gitignore`; cada variable nueva se agrega a `.env.example` con un valor de ejemplo.
 
 ## Pruebas y verificación
 

@@ -1,0 +1,9 @@
+# Perfil de tests: MySQL 8.4 en un contenedor de Testcontainers, creado y destruido automáticamente.
+# Requiere Docker en ejecución.
+DB_URL: jdbc:tc:mysql:8.4:///gestion_test
+DB_USERNAME: test
+DB_PASSWORD: test
+REMEMBER_ME_KEY: clave-solo-para-tests
+spring:
+  datasource:
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
