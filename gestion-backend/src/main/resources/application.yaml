@@ -23,6 +23,10 @@ spring:
     open-in-view: false
 server:
   port: 8080
+  # Detrás de nginx: toma el esquema (http/https) y la IP del cliente de las cabeceras X-Forwarded-*.
+  # Con HTTPS en nginx, así Spring sabe que la conexión es segura (p. ej. marca Secure la cookie XSRF-TOKEN).
+  # "native" (Tomcat) solo las acepta si vienen de una IP de red interna, como la de nginx en Docker.
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:

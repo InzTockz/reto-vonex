@@ -1,2 +1,53 @@
+# Sistema completo: docker compose up --build  →  http://localhost (o el APP_PORT del .env)
+# Las variables salen del .env de la raíz (ver .env.example). Solo el frontend publica un puerto:
+# el backend y MySQL quedan en la red interna de Docker, inaccesibles desde fuera.
 services:
-  
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gestion_vonex}
+      # Usuario propio de la aplicación (no root): solo tiene permisos sobre su base de datos.
+      MYSQL_USER: ${MYSQL_USER:?Falta MYSQL_USER en el .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Falta MYSQL_PASSWORD en el .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en el .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # Por TCP (127.0.0.1) y no por socket: mientras se inicializa, MySQL levanta un servidor temporal sin red,
+      # así el chequeo solo pasa cuando el servidor definitivo ya acepta conexiones.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  backend:
+    build: ./gestion-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:-gestion_vonex}
+      DB_USERNAME: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      REMEMBER_ME_KEY: ${REMEMBER_ME_KEY:?Falta REMEMBER_ME_KEY en el .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Falta APP_ADMIN_PASSWORD en el .env}
+      FOTOS_DIR: /app/fotos
+    volumes:
+      - fotos:/app/fotos
+
+  frontend:
+    build: ./gestion-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${APP_PORT:-80}:80"
+
+volumes:
+  mysql_data:
+  fotos:
