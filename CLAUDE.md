@@ -1,0 +1,150 @@
+# CLAUDE.md
+
+Instrucciones para el agente de IA que trabaja en este repositorio.
+
+## Contexto
+
+Gestor de contactos (clientes y proveedores) para una pequeña empresa que hoy usa hojas de cálculo: pierde datos, tiene duplicados y cualquiera ve todo. Es una prueba técnica: **el desarrollador debe poder explicar cada línea**. Por eso:
+
+- Antes de implementar algo no trivial, explica el plan en pocas líneas y espera confirmación.
+- Prefiere código simple y explicable a código "ingenioso". Nada de dependencias sin justificar.
+- Si una instrucción del desarrollador choca con una regla de seguridad de este archivo, avisa antes de seguir.
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Backend | Java 21, Spring Boot 4.2, Spring Security, Spring Data JPA, Bean Validation, MapStruct, Lombok |
+| Frontend | Angular 20 (componentes standalone, signals, control flow `@if`/`@for`, reactive forms) |
+| Base de datos | MySQL 8 |
+| Infraestructura | Docker: un Dockerfile por proyecto + `docker-compose.yml` en la raíz |
+
+## Arquitectura
+
+Frontend y backend separados (decisión consciente, justificada en el README), servidos bajo **un mismo origen**:
+
+```
+Navegador → frontend (nginx :80) ─┬─ /        → Angular compilado
+                                  └─ /api/**  → backend (Spring Boot :8080) → db (MySQL :3306)
+```
+
+- Solo nginx se publica al host. Backend y base de datos quedan en la red interna de Docker.
+- Por el mismo origen **no se configura CORS**. En desarrollo, `ng serve` usa `proxy.conf.json` para replicar el `/api`.
+- Fotos en un volumen Docker (`/app/fotos`), datos de MySQL en el volumen `mysql_data`.
+
+## Estructura
+
+```
+reto-vonex/
+├── gestion-backend/        com.gestion
+│   ├── config/             SecurityConfig, configuración de almacenamiento
+│   ├── controller/         AuthController, ContactoController
+│   ├── dto/request|response
+│   ├── mapper/             MapStruct
+│   ├── service/ + serviceimpl/
+│   ├── repository/
+│   ├── entity/
+│   ├── exception/          GlobalExceptionHandler + excepciones de negocio
+│   └── storage/            FotoStorageService
+├── gestion-frontend/src/app
+│   ├── core/               auth.service, auth.guard, manejo de errores HTTP
+│   ├── features/auth/      login
+│   ├── features/contactos/ lista, formulario (crear/editar), detalle
+│   └── shared/
+├── docker-compose.yml
+└── .env.example
+```
+
+## Comandos
+
+```bash
+# Todo el sistema
+docker compose up --build
+
+# Backend (desde gestion-backend/)
+./mvnw spring-boot:run
+./mvnw test
+
+# Frontend (desde gestion-frontend/)
+npm install
+npm start          # ng serve con proxy a /api
+npm test
+npm run build
+```
+
+## Modelo de datos
+
+- `tbl_usuario`: `id_usuario`, `username` (UNIQUE), `password` (hash BCrypt), `rol` (ADMINISTRADOR | USUARIO), `estado`.
+- `tbl_contacto`: `id_contacto`, `nombres`, `apellidos`, `dni` (CHAR(8) UNIQUE), `tipo` (CLIENTE | PROVEEDOR), `foto` (nombre UUID del archivo), `creado_en`, `actualizado_en`.
+- `tbl_contacto_telefono` y `tbl_contacto_correo`: tablas hijas 1:N de `tbl_contacto`.
+- `persistent_logins`: tokens de remember-me de Spring Security.
+
+Convenciones JPA:
+- El DNI y los teléfonos son `String`, nunca numéricos (pierden ceros y no se operan).
+- Colecciones con `@OneToMany` hacia entidades hijas. Nunca `@Column` sobre un `Set`.
+- **No usar `@Data` en entidades**: solo `@Getter`/`@Setter` (evita bucles en `equals`/`hashCode`/`toString`).
+- Los enums se guardan con `@Enumerated(EnumType.STRING)`.
+
+## API
+
+| Método | Ruta | Acceso |
+|---|---|---|
+| POST | `/api/auth/login` | público |
+| POST | `/api/auth/logout` | autenticado |
+| GET | `/api/auth/me` | autenticado |
+| GET | `/api/contactos?q=&page=&size=` | autenticado (búsqueda y paginación en el servidor) |
+| GET | `/api/contactos/{id}` | autenticado |
+| POST | `/api/contactos` (multipart: datos + foto) | autenticado |
+| PUT | `/api/contactos/{id}` | autenticado |
+| DELETE | `/api/contactos/{id}` | ADMINISTRADOR |
+| GET | `/api/contactos/{id}/foto` | autenticado |
+
+- Los controladores reciben y devuelven **DTOs, nunca entidades**.
+- La paginación usa `Pageable` de Spring Data y `size` tiene un máximo (p. ej. 50).
+- Los errores se responden en un formato JSON único desde `GlobalExceptionHandler`: 400 (validación), 401, 403, 404, 409 (DNI duplicado).
+
+## Reglas de negocio
+
+Se validan **siempre en el backend** (Bean Validation en DTOs + reglas en el service). Las validaciones de Angular son solo para la experiencia de usuario.
+
+| Campo | Regla |
+|---|---|
+| DNI | 8 dígitos numéricos, único (409 si ya existe) |
+| Nombres y apellidos | obligatorios, 2–100 caracteres, letras (con tildes y ñ) y espacios |
+| Teléfonos | mínimo 1, máximo 5; celular peruano `^9\d{8}$`; sin repetidos en el contacto |
+| Correos | mínimo 1, máximo 5; formato válido; se guardan en minúsculas; sin repetidos |
+| Foto | JPG/PNG/WebP, máximo 2 MB, validada por contenido (magic bytes), renombrada con UUID |
+| Tipo | obligatorio: CLIENTE o PROVEEDOR |
+| Eliminar | solo ADMINISTRADOR; borra también el archivo de la foto |
+| Usuarios | sin registro público; se crean por script semilla o un administrador |
+
+Si cambias o agregas una regla, actualiza también la sección de reglas del README.
+
+## Seguridad (no negociable)
+
+- Contraseñas con `BCryptPasswordEncoder`. Nunca en texto plano ni en logs.
+- **Sesión persistente**: sesión de Spring Security (`JSESSIONID`) + remember-me con `PersistentTokenBasedRememberMeServices` y `JdbcTokenRepositoryImpl` (tabla `persistent_logins`). El logout borra los tokens del usuario y las cookies.
+- **Cookies** `HttpOnly`, `SameSite=Lax` y `Secure` cuando haya HTTPS. **Nunca guardar tokens en `localStorage`.**
+- **CSRF activo**: `CookieCsrfTokenRepository.withHttpOnlyFalse()` con el manejador para SPA de Spring Security (verificar la API en la documentación de la versión usada). Angular envía `X-XSRF-TOKEN` automáticamente. **Prohibido `csrf().disable()`.**
+- Los GET nunca modifican datos.
+- La autorización real está en `SecurityConfig` (`/api/**` autenticado, DELETE solo ADMINISTRADOR). Los guards de Angular solo ocultan pantallas.
+- Fotos: fuera de cualquier carpeta pública, servidas solo por el endpoint autenticado, nombre generado (nunca el nombre original), sin rutas armadas con datos del usuario.
+- Los mensajes de error no revelan detalles internos (stack traces, SQL, si un usuario existe o no).
+- **Secretos solo por variables de entorno.** `application.yaml` usa `${DB_URL}`, `${DB_USER}`, `${DB_PASSWORD}`, etc. El `.env` está en `.gitignore`; cada variable nueva se agrega a `.env.example` con un valor de ejemplo.
+
+## Pruebas y verificación
+
+- Cada regla de negocio tiene al menos un test del service (caso válido y caso inválido).
+- Tests de seguridad con MockMvc: sin sesión → 401; USUARIO intentando DELETE → 403; POST sin CSRF → 403.
+- Antes de dar algo por terminado: compila, los tests pasan y lo probaste con el sistema levantado. Si algo no se pudo verificar, dilo explícitamente.
+
+## Git
+
+- Commits pequeños, uno por cambio lógico, con mensajes en español que digan qué cambió.
+- No hacer commit sin que el desarrollador revise el cambio y lo pida.
+- Nunca reescribir el historial (`rebase`, `--amend` de commits ya subidos, `push --force`).
+- Nunca commitear `.env`, credenciales, `node_modules/`, `target/` ni la configuración del IDE.
+
+## Registro del trabajo con IA
+
+El README debe explicar cómo se trabajó con la IA. Cuando propongas algo que el desarrollador corrija o descarte, o detectes un error en código previo, menciónalo de forma explícita para que pueda registrarlo.
