@@ -10,5 +10,11 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      # Flyway crea y modifica el esquema; Hibernate solo verifica que las entidades coincidan con él.
+      ddl-auto: validate
+    # Evita consultas a la base de datos desde la capa web (fuera de la transacción del service).
+    open-in-view: false
 server:
   port: 8080

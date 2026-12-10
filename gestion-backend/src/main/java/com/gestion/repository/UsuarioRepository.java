@@ -1,7 +1,11 @@
 package com.gestion.repository;
 
-import com.gestion.entity.UsuariosEntity;
+import com.gestion.entity.UsuarioEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface UsuarioRepository extends JpaRepository<UsuariosEntity, Long> {
+import java.util.Optional;
+
+public interface UsuarioRepository extends JpaRepository<UsuarioEntity, Long> {
+
+    Optional<UsuarioEntity> findByUsername(String username);
 }
