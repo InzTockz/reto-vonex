@@ -1,0 +1,68 @@
+.formulario {
+  max-width: 760px;
+}
+
+.formulario__fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0 1rem;
+}
+
+.formulario__foto {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.formulario__vista-previa {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--color-borde);
+}
+
+.formulario__vista-previa--vacia {
+  display: grid;
+  place-items: center;
+  background: #e8edf5;
+  color: var(--color-texto-secundario);
+  font-size: 0.85rem;
+}
+
+.formulario__ayuda {
+  font-size: 0.8rem;
+}
+
+.formulario__grupo {
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  padding: 0.75rem 1rem 1rem;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.formulario__grupo legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0 0.3rem;
+}
+
+.formulario__elemento {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.formulario__elemento input {
+  flex: 1;
+}
+
+.formulario__acciones {
+  justify-content: flex-end;
+}

@@ -1,0 +1,14 @@
+<header class="encabezado">
+  <a routerLink="/contactos" class="encabezado__marca">Gestor de contactos</a>
+  @if (authService.usuario(); as usuario) {
+    <div class="encabezado__usuario">
+      <span class="encabezado__nombre">{{ usuario.username }}</span>
+      <span class="etiqueta" [class.etiqueta--admin]="authService.esAdministrador()">
+        {{ authService.esAdministrador() ? 'Administrador' : 'Usuario' }}
+      </span>
+      <button type="button" class="boton boton--secundario" (click)="cerrarSesion()" [disabled]="cerrandoSesion()">
+        Cerrar sesión
+      </button>
+    </div>
+  }
+</header>

@@ -1,0 +1,56 @@
+<div class="barra-titulo">
+  <a routerLink="/contactos" class="boton boton--secundario">← Volver a la lista</a>
+  @if (contacto(); as datos) {
+    <div class="acciones">
+      <a [routerLink]="['/contactos', datos.idContacto, 'editar']" class="boton boton--primario">Editar</a>
+      @if (authService.esAdministrador()) {
+        <button type="button" class="boton boton--peligro" (click)="eliminar(datos)" [disabled]="eliminando()">Eliminar</button>
+      }
+    </div>
+  }
+</div>
+
+@if (mensajeError()) {
+  <p class="alerta alerta--error" role="alert">{{ mensajeError() }}</p>
+}
+
+@if (contacto(); as datos) {
+  <article class="tarjeta detalle">
+    <header class="detalle__cabecera">
+      @if (datos.fotoUrl) {
+        <img class="detalle__foto" [src]="datos.fotoUrl" [alt]="'Foto de ' + datos.nombres + ' ' + datos.apellidos" />
+      }
+      <div>
+        <h1 class="detalle__nombre">{{ datos.nombres }} {{ datos.apellidos }}</h1>
+        <span class="etiqueta etiqueta--{{ datos.tipo }}">{{ datos.tipo === 'CLIENTE' ? 'Cliente' : 'Proveedor' }}</span>
+      </div>
+    </header>
+
+    <dl class="detalle__datos">
+      <dt>DNI</dt>
+      <dd>{{ datos.dni }}</dd>
+
+      <dt>Teléfonos</dt>
+      <dd>
+        @for (telefono of datos.telefonos; track telefono) {
+          <a [href]="'tel:' + telefono">{{ telefono }}</a>
+        }
+      </dd>
+
+      <dt>Correos</dt>
+      <dd>
+        @for (correo of datos.correos; track correo) {
+          <a [href]="'mailto:' + correo">{{ correo }}</a>
+        }
+      </dd>
+
+      <dt>Registrado</dt>
+      <dd>{{ datos.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+
+      <dt>Última modificación</dt>
+      <dd>{{ datos.actualizadoEn | date: 'dd/MM/yyyy HH:mm' }}</dd>
+    </dl>
+  </article>
+} @else if (!mensajeError()) {
+  <p class="texto-secundario">Cargando contacto…</p>
+}

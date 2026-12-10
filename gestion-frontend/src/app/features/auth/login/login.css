@@ -1,0 +1,15 @@
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 80vh;
+}
+
+.login__tarjeta {
+  width: 100%;
+  max-width: 380px;
+}
+
+.login__titulo {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}

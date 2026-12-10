@@ -1,0 +1,121 @@
+<div class="barra-titulo">
+  <h1>{{ esEdicion() ? 'Editar contacto' : 'Nuevo contacto' }}</h1>
+  <a [routerLink]="esEdicion() ? ['/contactos', id()] : ['/contactos']" class="boton boton--secundario">Cancelar</a>
+</div>
+
+@if (cargando()) {
+  <p class="texto-secundario">Cargando contacto…</p>
+} @else {
+  <form class="tarjeta formulario" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+    @if (errorServidor(); as error) {
+      <div class="alerta alerta--error" role="alert">
+        {{ error.mensaje }}
+        @if (mensajesServidor().length) {
+          <ul>
+            @for (mensaje of mensajesServidor(); track mensaje) {
+              <li>{{ mensaje }}</li>
+            }
+          </ul>
+        }
+      </div>
+    }
+
+    <div class="formulario__foto">
+      @if (vistaPreviaFoto()) {
+        <img class="formulario__vista-previa" [src]="vistaPreviaFoto()" alt="Vista previa de la foto" />
+      } @else {
+        <span class="formulario__vista-previa formulario__vista-previa--vacia">Sin foto</span>
+      }
+      <div class="campo">
+        <label for="foto">Foto {{ esEdicion() ? '(opcional: elige una para reemplazarla)' : '' }}</label>
+        <input #campoFoto id="foto" type="file" accept="image/jpeg,image/png,image/webp" (change)="seleccionarFoto(campoFoto)" />
+        <span class="texto-secundario formulario__ayuda">JPG, PNG o WebP de hasta 2 MB.</span>
+        @if (errorFoto()) {
+          <span class="campo__error">{{ errorFoto() }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="formulario__fila">
+      <div class="campo">
+        <label for="nombres">Nombres</label>
+        <input id="nombres" formControlName="nombres" autocomplete="given-name" />
+        @if (mostrarError(formulario.controls.nombres)) {
+          <span class="campo__error">Entre 2 y 100 caracteres; solo letras y espacios.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="apellidos">Apellidos</label>
+        <input id="apellidos" formControlName="apellidos" autocomplete="family-name" />
+        @if (mostrarError(formulario.controls.apellidos)) {
+          <span class="campo__error">Entre 2 y 100 caracteres; solo letras y espacios.</span>
+        }
+      </div>
+    </div>
+
+    <div class="formulario__fila">
+      <div class="campo">
+        <label for="dni">DNI</label>
+        <input id="dni" formControlName="dni" inputmode="numeric" maxlength="8" />
+        @if (mostrarError(formulario.controls.dni)) {
+          <span class="campo__error">El DNI debe tener exactamente 8 dígitos.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo" formControlName="tipo">
+          <option value="CLIENTE">Cliente</option>
+          <option value="PROVEEDOR">Proveedor</option>
+        </select>
+      </div>
+    </div>
+
+    <fieldset class="formulario__grupo" formArrayName="telefonos">
+      <legend>Teléfonos ({{ telefonos.length }} de {{ MAXIMO_TELEFONOS }})</legend>
+      @for (telefono of telefonos.controls; track telefono; let posicion = $index) {
+        <div class="formulario__elemento">
+          <input [formControlName]="posicion" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" [attr.aria-label]="'Teléfono ' + (posicion + 1)" />
+          <button type="button" class="boton boton--secundario boton--chico" (click)="quitarTelefono(posicion)" [disabled]="telefonos.length === 1">
+            Quitar
+          </button>
+        </div>
+        @if (mostrarError(telefono)) {
+          <span class="campo__error">Celular peruano de 9 dígitos que empiece con 9.</span>
+        }
+      }
+      @if (telefonos.hasError('repetido')) {
+        <span class="campo__error">El teléfono {{ telefonos.getError('repetido') }} está repetido.</span>
+      }
+      <button type="button" class="boton boton--secundario boton--chico" (click)="agregarTelefono()" [disabled]="telefonos.length >= MAXIMO_TELEFONOS">
+        + Agregar teléfono
+      </button>
+    </fieldset>
+
+    <fieldset class="formulario__grupo" formArrayName="correos">
+      <legend>Correos ({{ correos.length }} de {{ MAXIMO_CORREOS }})</legend>
+      @for (correo of correos.controls; track correo; let posicion = $index) {
+        <div class="formulario__elemento">
+          <input [formControlName]="posicion" type="email" placeholder="nombre@dominio.pe" [attr.aria-label]="'Correo ' + (posicion + 1)" />
+          <button type="button" class="boton boton--secundario boton--chico" (click)="quitarCorreo(posicion)" [disabled]="correos.length === 1">
+            Quitar
+          </button>
+        </div>
+        @if (mostrarError(correo)) {
+          <span class="campo__error">Ingresa un correo válido (máximo 150 caracteres).</span>
+        }
+      }
+      @if (correos.hasError('repetido')) {
+        <span class="campo__error">El correo {{ correos.getError('repetido') }} está repetido.</span>
+      }
+      <button type="button" class="boton boton--secundario boton--chico" (click)="agregarCorreo()" [disabled]="correos.length >= MAXIMO_CORREOS">
+        + Agregar correo
+      </button>
+    </fieldset>
+
+    <div class="acciones formulario__acciones">
+      <button type="submit" class="boton boton--primario" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando…' : 'Guardar contacto' }}
+      </button>
+    </div>
+  </form>
+}

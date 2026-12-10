@@ -1,0 +1,102 @@
+<div class="barra-titulo">
+  <h1>Contactos</h1>
+  <a routerLink="/contactos/nuevo" class="boton boton--primario">+ Nuevo contacto</a>
+</div>
+
+<div class="tarjeta">
+  <input
+    #campoBusqueda
+    type="search"
+    class="buscador"
+    placeholder="Buscar por nombre, apellidos o DNI…"
+    aria-label="Buscar contactos"
+    maxlength="100"
+    [value]="textoBusqueda()"
+    (input)="buscar(campoBusqueda.value)"
+  />
+
+  @if (mensajeError()) {
+    <p class="alerta alerta--error" role="alert">{{ mensajeError() }}</p>
+  }
+
+  @if (resultado(); as pagina) {
+    @if (pagina.contenido.length === 0) {
+      <p class="vacio texto-secundario">
+        @if (textoBusqueda()) {
+          No se encontraron contactos para "{{ textoBusqueda() }}".
+        } @else {
+          Aún no hay contactos. Crea el primero con el botón "Nuevo contacto".
+        }
+      </p>
+    } @else {
+      <div class="tabla-contenedor" [class.tabla-contenedor--cargando]="cargando()">
+        <table class="tabla">
+          <thead>
+            <tr>
+              <th scope="col"><span class="oculto">Foto</span></th>
+              <th scope="col">Nombre</th>
+              <th scope="col">DNI</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Teléfono</th>
+              <th scope="col">Correo</th>
+              <th scope="col"><span class="oculto">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (contacto of pagina.contenido; track contacto.idContacto) {
+              <tr>
+                <td>
+                  @if (contacto.fotoUrl) {
+                    <img class="avatar" [src]="contacto.fotoUrl" alt="" loading="lazy" />
+                  } @else {
+                    <span class="avatar">{{ iniciales(contacto) }}</span>
+                  }
+                </td>
+                <td>
+                  <a [routerLink]="['/contactos', contacto.idContacto]" class="tabla__nombre">
+                    {{ contacto.apellidos }}, {{ contacto.nombres }}
+                  </a>
+                </td>
+                <td>{{ contacto.dni }}</td>
+                <td>
+                  <span class="etiqueta etiqueta--{{ contacto.tipo }}">
+                    {{ contacto.tipo === 'CLIENTE' ? 'Cliente' : 'Proveedor' }}
+                  </span>
+                </td>
+                <td>{{ contacto.telefonos[0] }}</td>
+                <td class="tabla__correo">{{ contacto.correos[0] }}</td>
+                <td>
+                  <div class="acciones acciones--fila">
+                    <a [routerLink]="['/contactos', contacto.idContacto, 'editar']" class="boton boton--secundario boton--chico">
+                      Editar
+                    </a>
+                    @if (authService.esAdministrador()) {
+                      <button type="button" class="boton boton--peligro boton--chico" (click)="eliminar(contacto)">
+                        Eliminar
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="paginacion" aria-label="Paginación">
+        <span class="texto-secundario">{{ rangoMostrado() }}</span>
+        <div class="acciones">
+          <button type="button" class="boton boton--secundario boton--chico" (click)="cambiarPagina(-1)" [disabled]="pagina.pagina === 0 || cargando()">
+            ← Anterior
+          </button>
+          <span class="paginacion__actual">Página {{ pagina.pagina + 1 }} de {{ pagina.totalPaginas }}</span>
+          <button type="button" class="boton boton--secundario boton--chico" (click)="cambiarPagina(1)" [disabled]="pagina.pagina + 1 >= pagina.totalPaginas || cargando()">
+            Siguiente →
+          </button>
+        </div>
+      </nav>
+    }
+  } @else if (cargando()) {
+    <p class="vacio texto-secundario">Cargando contactos…</p>
+  }
+</div>
