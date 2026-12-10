@@ -7,3 +7,5 @@ REMEMBER_ME_KEY: clave-solo-para-tests
 spring:
   datasource:
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+# Fotos de los tests dentro de target/: se borran con "mvnw clean".
+FOTOS_DIR: target/fotos-test

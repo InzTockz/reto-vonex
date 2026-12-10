@@ -15,7 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import com.gestion.soporte.CsrfComoAngular;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -131,7 +131,7 @@ class SeguridadTest {
         MockHttpSession sesion = (MockHttpSession) sesionReabierta.getRequest().getSession(false);
         Cookie rememberMeRotada = sesionReabierta.getResponse().getCookie(COOKIE_REMEMBER_ME);
 
-        mockMvc.perform(post("/api/auth/logout").session(sesion).with(tokenCsrfComoAngular()))
+        mockMvc.perform(post("/api/auth/logout").session(sesion).with(CsrfComoAngular.token(mockMvc)))
                 .andExpect(status().isNoContent());
 
         assertThat(cantidadTokensRememberMe()).isZero();
@@ -141,7 +141,7 @@ class SeguridadTest {
 
     @Test
     void usuarioSinRolAdministradorNoPuedeEliminarContactos() throws Exception {
-        mockMvc.perform(delete("/api/contactos/1").with(user("ana").roles("USUARIO")).with(tokenCsrfComoAngular()))
+        mockMvc.perform(delete("/api/contactos/1").with(user("ana").roles("USUARIO")).with(CsrfComoAngular.token(mockMvc)))
                 .andExpect(status().isForbidden());
     }
 
@@ -161,30 +161,7 @@ class SeguridadTest {
         return post("/api/auth/login")
                 .param("username", username)
                 .param("password", password)
-                .with(tokenCsrfComoAngular());
-    }
-
-    /**
-     * Imita a Angular: hace una petición cualquiera, lee la cookie XSRF-TOKEN y la reenvía junto con la
-     * cabecera X-XSRF-TOKEN. (El csrf() de spring-security-test envía el token enmascarado, que la
-     * configuración SPA no acepta en la cabecera.)
-     */
-    private RequestPostProcessor tokenCsrfComoAngular() throws Exception {
-        Cookie cookieCsrf = mockMvc.perform(get("/api/auth/me")).andReturn().getResponse().getCookie("XSRF-TOKEN");
-        return peticion -> {
-            peticion.setCookies(agregarCookie(peticion.getCookies(), cookieCsrf));
-            peticion.addHeader("X-XSRF-TOKEN", cookieCsrf.getValue());
-            return peticion;
-        };
-    }
-
-    private static Cookie[] agregarCookie(Cookie[] cookiesActuales, Cookie cookieNueva) {
-        if (cookiesActuales == null) {
-            return new Cookie[]{cookieNueva};
-        }
-        Cookie[] cookies = java.util.Arrays.copyOf(cookiesActuales, cookiesActuales.length + 1);
-        cookies[cookiesActuales.length] = cookieNueva;
-        return cookies;
+                .with(CsrfComoAngular.token(mockMvc));
     }
 
     private void crearUsuario(String username, String password, Roles rol, boolean activo) {

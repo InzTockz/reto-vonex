@@ -1,16 +1,21 @@
 spring:
   application:
     name: gestion-backend
-  # Al ejecutar fuera de Docker (IDE o mvnw), lee las variables del .env de la raíz del repo.
-  # En Docker las inyecta docker-compose y este archivo es opcional.
-  config:
-    import: optional:file:../.env[.properties]
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      # Una foto de hasta 2 MB más los datos del formulario.
+      max-file-size: 2MB
+      max-request-size: 3MB
   jpa:
+    properties:
+      hibernate:
+        # Carga teléfonos y correos de hasta 50 contactos en una consulta, en vez de una por contacto (problema N+1).
+        default_batch_fetch_size: 50
     hibernate:
       # Flyway crea y modifica el esquema; Hibernate solo verifica que las entidades coincidan con él.
       ddl-auto: validate
@@ -25,6 +30,9 @@ server:
         # true cuando el sistema se sirva por HTTPS.
         secure: ${COOKIE_SECURE:false}
 app:
+  fotos:
+    # En Docker se monta un volumen en esta ruta para que las fotos sobrevivan a los reinicios.
+    directorio: ${FOTOS_DIR:./fotos}
   seguridad:
     # Sin valor por defecto: si falta, la aplicación no arranca.
     clave-remember-me: ${REMEMBER_ME_KEY}
@@ -33,3 +41,12 @@ app:
     # Si la tabla de usuarios está vacía, se crea este administrador al arrancar.
     username: ${APP_ADMIN_USERNAME:}
     password: ${APP_ADMIN_PASSWORD:}
+---
+# Al ejecutar fuera de Docker (IDE o mvnw), lee las variables del .env de la raíz del repo.
+# En Docker las inyecta docker-compose y el archivo es opcional.
+# No se importa en los tests: deben dar el mismo resultado en cualquier máquina, sin depender del .env de cada uno.
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: optional:file:../.env[.properties]

@@ -106,14 +106,16 @@ Convenciones JPA:
 | GET | `/api/auth/me` | autenticado |
 | GET | `/api/contactos?busqueda=&page=&size=` | autenticado (búsqueda y paginación en el servidor) |
 | GET | `/api/contactos/{id}` | autenticado |
-| POST | `/api/contactos` (multipart: datos + foto) | autenticado |
-| PUT | `/api/contactos/{id}` | autenticado |
+| POST | `/api/contactos` (multipart: `datos` + `foto`) | autenticado |
+| PUT | `/api/contactos/{id}` (multipart: `datos` + `foto` opcional) | autenticado |
 | DELETE | `/api/contactos/{id}` | ADMINISTRADOR |
 | GET | `/api/contactos/{id}/foto` | autenticado |
 
-- Los controladores reciben y devuelven **DTOs, nunca entidades**.
-- La paginación usa `Pageable` de Spring Data y `size` tiene un máximo (p. ej. 50).
-- Los errores se responden en un formato JSON único desde `GlobalExceptionHandler`: 400 (validación), 401, 403, 404, 409 (DNI duplicado).
+- Los controladores reciben y devuelven **DTOs, nunca entidades**. El controller solo traduce HTTP; las reglas van en el service.
+- Crear y editar usan `multipart/form-data`: parte `datos` con el JSON de `ContactoRequest` (Content-Type `application/json`) y parte `foto` con el archivo.
+- Listado: `page` (desde 0), `size` (1–50, por defecto 10), orden fijo por apellidos y nombres. Respuesta `PaginaResponse` (`contenido`, `pagina`, `tamanio`, `totalElementos`, `totalPaginas`), nunca el `Page` de Spring.
+- `fotoUrl` lleva `?v=<versión>` para que el navegador no muestre una foto vieja desde su caché.
+- Errores: siempre `ErrorResponse` (`estado`, `mensaje`, `errores` campo → mensaje) desde `GlobalExceptionHandler`: 400 (validación o regla), 401, 403, 404, 409 (DNI duplicado), 413 (foto > 2 MB).
 
 ## Reglas de negocio
 
@@ -125,7 +127,8 @@ Se validan **siempre en el backend** (Bean Validation en DTOs + reglas en el ser
 | Nombres y apellidos | obligatorios, 2–100 caracteres, letras (con tildes y ñ) y espacios |
 | Teléfonos | mínimo 1, máximo 5; celular peruano `^9\d{8}$`; sin repetidos en el contacto |
 | Correos | mínimo 1, máximo 5; formato válido; se guardan en minúsculas; sin repetidos |
-| Foto | JPG/PNG/WebP, máximo 2 MB, validada por contenido (magic bytes), renombrada con UUID |
+| Foto | obligatoria al crear, opcional al editar (si no se envía se conserva); JPG/PNG/WebP, máximo 2 MB, validada por contenido (magic bytes), renombrada con UUID; al reemplazarla o eliminar el contacto se borra el archivo anterior solo si la transacción se confirma |
+| Nombres, apellidos, correos | se normalizan antes de validar repetidos: espacios sobrantes fuera, correos en minúsculas |
 | Tipo | obligatorio: CLIENTE o PROVEEDOR |
 | Eliminar | solo ADMINISTRADOR; borra también el archivo de la foto |
 | Usuarios | sin registro público; se crean por script semilla o un administrador |
@@ -150,7 +153,9 @@ Si cambias o agregas una regla, actualiza también la sección de reglas del REA
 
 ## Pruebas y verificación
 
-- Cada regla de negocio tiene al menos un test del service (caso válido y caso inválido).
+- Cada regla de negocio tiene al menos un test (caso válido y caso inválido), por la API completa en `ContactoApiTest`.
+- Los tests usan el perfil `test`: MySQL en Testcontainers y **no leen el `.env`** del desarrollador, para dar el mismo resultado en cualquier máquina.
+- Para enviar CSRF en tests usar `CsrfComoAngular.token(mockMvc)`, no `csrf()` de spring-security-test.
 - Tests de seguridad con MockMvc: sin sesión → 401; USUARIO intentando DELETE → 403; POST sin CSRF → 403.
 - Antes de dar algo por terminado: compila, los tests pasan y lo probaste con el sistema levantado. Si algo no se pudo verificar, dilo explícitamente.
 
